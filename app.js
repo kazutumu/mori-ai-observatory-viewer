@@ -68,12 +68,26 @@ function validate(x){
  return x.events.every(y=>states.includes(y.state)&&kinds.includes(y.kind)&&(!y.at||typeof y.at==='string'&&Number.isFinite(Date.parse(y.at))))&&obj(x.goal)&&obj(x.revenue);
 }
 $('status').addEventListener('change',timeline);$('kind').addEventListener('change',timeline);
-function clearView(){model=null;$('content').hidden=true;$('snapshot').value='';$('fresh').replaceChildren();$('loadStatus').textContent='データ未選択';if($('detail').open)$('detail').close();for(const id of ['team','flows','timeline','metrics','goal','product','research'])$(id).replaceChildren();}
+$('closeDetail').addEventListener('click',()=>$('detail').close());
+function clearView(){model=null;$('snapshotText').value='';$('content').hidden=true;$('snapshot').value='';$('fresh').replaceChildren();$('loadStatus').textContent='データ未選択';if($('detail').open)$('detail').close();for(const id of ['team','flows','timeline','metrics','goal','product','research'])$(id).replaceChildren();}
 $('clear').addEventListener('click',clearView);
+function importSnapshot(text){
+ if(text.length>2097152)throw Error();
+ const data=JSON.parse(text.replace(/^﻿/,'').trim());
+ if(!validate(data))throw Error();
+ render(data);
+}
+function importError(){ $('loadStatus').textContent='記録を読み込めません。GitHubから保存した最新版か、記録の内容全体を使ってください。'; }
 $('snapshot').addEventListener('change',async ev=>{
- const file=ev.target.files[0];
- if(!file)return;
- try{if(file.size>2097152)throw Error();const data=JSON.parse(await file.text());if(!validate(data))throw Error();render(data);}catch{clearView();$('loadStatus').textContent='対応する観測データを読み込めません。最新版の JSON ファイルを選んでください。';}
+ const entry=ev.target.files[0];
+ if(!entry)return;
+ try{if(entry.size>2097152)throw Error();importSnapshot(await entry.text());$('snapshotText').value='';}
+ catch{importError();}
+ finally{ev.target.value='';}
+});
+$('loadText').addEventListener('click',()=>{
+ try{importSnapshot($('snapshotText').value);$('snapshotText').value='';}
+ catch{importError();}
 });
 $('demo').addEventListener('click',()=>render({schema:1,mode:'架空デモ',updatedAt:'2026-12-07T12:00:00+09:00',roles:[{name:'企画係（架空）',icon:'🌱',role:'試験の計画'},{name:'確認係（架空）',icon:'🔎',role:'結果の照合'}],flows:[{from:'企画係（架空）',to:'確認係（架空）',label:'架空の確認依頼'}],events:[{title:'リンクの点検を引き継いだ',detail:'これは表示確認のための架空ケースです。',actor:'企画係（架空）',at:'2026-12-07T11:00:00+09:00',source:'架空サンプル',state:'再開待ち',kind:'試験'}],revenue:{orders:2,estimate:123,sales:null,profit:null,extraCost:0,goalComparable:true,source:'架空レポート',window:'架空の期間'},goal:{start:'2026-12-06T00:00:00+09:00',end:'2027-01-05T00:00:00+09:00',system:'架空の計画'},products:[],research:[]}));
 
